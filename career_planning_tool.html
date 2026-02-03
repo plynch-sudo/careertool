@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Development Planning Workshop</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        function CareerPlanningTool() {
+            const [currentStep, setCurrentStep] = useState(0);
+            const [data, setData] = useState({
+                goals: {
+                    shortTerm: '',
+                    mediumTerm: '',
+                    longTerm: '',
+                    energizingWork: '',
+                    impact: ''
+                },
+                learningStyle: {
+                    visual: 0,
+                    auditory: 0,
+                    readingWriting: 0,
+                    kinesthetic: 0
+                },
+                hardSkills: [],
+                softSkills: [],
+                developmentPlan: []
+            });
+
+            // Load data from storage on mount
+            useEffect(() => {
+                async function loadData() {
+                    try {
+                        const saved = await window.storage.get('career-plan-data');
+                        if (saved?.value) {
+                            setData(JSON.parse(saved.value));
+                        }
+                    } catch (error) {
+                        console.log('No saved data found');
+                    }
+                }
+                loadData();
+            }, []);
+
+            // Save data whenever it changes
+            useEffect(() => {
+                async function saveData() {
+                    try {
+                        await window.storage.set('career-plan-data', JSON.stringify(data));
+                    } catch (error) {
+                        console.log('Storage not available');
+                    }
+                }
+                saveData();
+            }, [data]);
+
+            const steps = [
+                { title: 'Career Goals', icon: '🎯' },
+                { title: 'Learning Style', icon: '🧠' },
+                { title: 'Hard Skills', icon: '💻' },
+                { title: 'Soft Skills', icon: '🤝' },
+                { title: 'Development Plan', icon: '📋' },
+                { title: 'Summary', icon: '✨' }
+            ];
+
+            const learningStyleQuestions = [
+                { text: 'I prefer watching demonstrations or videos', style: 'visual' },
+                { text: 'I learn best through discussions and explanations', style: 'auditory' },
+                { text: 'I like taking detailed notes and reading documentation', style: 'readingWriting' },
+                { text: 'I need to try things myself to understand them', style: 'kinesthetic' },
+                { text: 'Diagrams and charts help me grasp concepts quickly', style: 'visual' },
+                { text: 'I remember information better when I hear it', style: 'auditory' },
+                { text: 'I enjoy researching and reading in-depth articles', style: 'readingWriting' },
+                { text: 'I learn by doing and experimenting', style: 'kinesthetic' }
+            ];
+
+            const updateGoal = (field, value) => {
+                setData(prev => ({
+                    ...prev,
+                    goals: { ...prev.goals, [field]: value }
+                }));
+            };
+
+            const updateLearningStyle = (index, rating) => {
+                const question = learningStyleQuestions[index];
+                setData(prev => {
+                    const current = prev.learningStyle[question.style];
+                    const oldContribution = index < 4 ? (prev.learningStyle[question.style] / 2) : (prev.learningStyle[question.style] / 2);
+                    const newValue = current - oldContribution + (rating / 2);
+                    return {
+                        ...prev,
+                        learningStyle: {
+                            ...prev.learningStyle,
+                            [question.style]: Math.max(0, newValue)
+                        }
+                    };
+                });
+            };
+
+            const addSkill = (type, skill, rating) => {
+                if (!skill.trim()) return;
+                setData(prev => ({
+                    ...prev,
+                    [type]: [...prev[type], { skill, rating }]
+                }));
+            };
+
+            const removeSkill = (type, index) => {
+                setData(prev => ({
+                    ...prev,
+                    [type]: prev[type].filter((_, i) => i !== index)
+                }));
+            };
+
+            const addDevItem = (item) => {
+                if (!item.goal.trim()) return;
+                setData(prev => ({
+                    ...prev,
+                    developmentPlan: [...prev.developmentPlan, item]
+                }));
+            };
+
+            const removeDevItem = (index) => {
+                setData(prev => ({
+                    ...prev,
+                    developmentPlan: prev.developmentPlan.filter((_, i) => i !== index)
+                }));
+            };
+
+            const exportToPDF = () => {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                
+                doc.setFontSize(20);
+                doc.text('Personal Development Plan', 20, 20);
+                
+                let y = 40;
+                
+                // Goals
+                doc.setFontSize(16);
+                doc.text('Career Goals', 20, y);
+                y += 10;
+                doc.setFontSize(10);
+                
+                if (data.goals.shortTerm) {
+                    doc.text('Short-term (6-12 months):', 20, y);
+                    y += 5;
+                    const lines = doc.splitTextToSize(data.goals.shortTerm, 170);
+                    doc.text(lines, 25, y);
+                    y += lines.length * 5 + 5;
+                }
+                
+                if (data.goals.mediumTerm) {
+                    doc.text('Medium-term (1-3 years):', 20, y);
+                    y += 5;
+                    const lines = doc.splitTextToSize(data.goals.mediumTerm, 170);
+                    doc.text(lines, 25, y);
+                    y += lines.length * 5 + 5;
+                }
+                
+                if (data.goals.longTerm) {
+                    doc.text('Long-term (3-5+ years):', 20, y);
+                    y += 5;
+                    const lines = doc.splitTextToSize(data.goals.longTerm, 170);
+                    doc.text(lines, 25, y);
+                    y += lines.length * 5 + 10;
+                }
+                
+                // Learning Style
+                if (y > 250) {
+                    doc.addPage();
+                    y = 20;
+                }
+                
+                doc.setFontSize(16);
+                doc.text('Learning Style', 20, y);
+                y += 10;
+                doc.setFontSize(10);
+                
+                const styles = [
+                    { key: 'visual', label: 'Visual' },
+                    { key: 'auditory', label: 'Auditory' },
+                    { key: 'readingWriting', label: 'Reading/Writing' },
+                    { key: 'kinesthetic', label: 'Kinesthetic' }
+                ];
+                
+                styles.forEach(style => {
+                    doc.text(`${style.label}: ${data.learningStyle[style.key].toFixed(1)}/5`, 25, y);
+                    y += 6;
+                });
+                
+                y += 10;
+                
+                // Skills
+                if (y > 250) {
+                    doc.addPage();
+                    y = 20;
+                }
+                
+                doc.setFontSize(16);
+                doc.text('Skills Assessment', 20, y);
+                y += 10;
+                doc.setFontSize(10);
+                
+                if (data.hardSkills.length > 0) {
+                    doc.text('Hard Skills:', 20, y);
+                    y += 6;
+                    data.hardSkills.forEach(item => {
+                        doc.text(`• ${item.skill} (${item.rating}/5)`, 25, y);
+                        y += 5;
+                    });
+                    y += 5;
+                }
+                
+                if (data.softSkills.length > 0) {
+                    doc.text('Soft Skills:', 20, y);
+                    y += 6;
+                    data.softSkills.forEach(item => {
+                        doc.text(`• ${item.skill} (${item.rating}/5)`, 25, y);
+                        y += 5;
+                    });
+                    y += 5;
+                }
+                
+                // Development Plan
+                if (data.developmentPlan.length > 0) {
+                    if (y > 220) {
+                        doc.addPage();
+                        y = 20;
+                    }
+                    
+                    doc.setFontSize(16);
+                    doc.text('Development Plan', 20, y);
+                    y += 10;
+                    doc.setFontSize(10);
+                    
+                    data.developmentPlan.forEach((item, index) => {
+                        if (y > 270) {
+                            doc.addPage();
+                            y = 20;
+                        }
+                        
+                        doc.text(`${index + 1}. ${item.goal}`, 20, y);
+                        y += 5;
+                        doc.text(`   Skills: ${item.skills}`, 20, y);
+                        y += 5;
+                        doc.text(`   Actions: ${item.actions}`, 20, y);
+                        y += 5;
+                        doc.text(`   Timeline: ${item.timeline}`, 20, y);
+                        y += 10;
+                    });
+                }
+                
+                doc.save('personal-development-plan.pdf');
+            };
+
+            const renderStepContent = () => {
+                switch(currentStep) {
+                    case 0:
+                        return <GoalsStep data={data.goals} updateGoal={updateGoal} />;
+                    case 1:
+                        return <LearningStyleStep 
+                            questions={learningStyleQuestions} 
+                            updateRating={updateLearningStyle}
+                            scores={data.learningStyle}
+                        />;
+                    case 2:
+                        return <SkillsStep 
+                            skills={data.hardSkills}
+                            type="hardSkills"
+                            title="Hard Skills"
+                            description="Technical abilities you can measure and demonstrate"
+                            addSkill={addSkill}
+                            removeSkill={removeSkill}
+                        />;
+                    case 3:
+                        return <SkillsStep 
+                            skills={data.softSkills}
+                            type="softSkills"
+                            title="Soft Skills"
+                            description="Interpersonal and behavioral abilities"
+                            addSkill={addSkill}
+                            removeSkill={removeSkill}
+                        />;
+                    case 4:
+                        return <DevelopmentPlanStep 
+                            plan={data.developmentPlan}
+                            addItem={addDevItem}
+                            removeItem={removeDevItem}
+                        />;
+                    case 5:
+                        return <SummaryStep data={data} exportToPDF={exportToPDF} />;
+                    default:
+                        return null;
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-teal-50 to-cyan-50">
+                    <div className="max-w-4xl mx-auto p-6">
+                        {/* Header */}
+                        <div className="bg-teal-600 text-white rounded-lg p-6 mb-6 shadow-lg">
+                            <h1 className="text-3xl font-bold mb-2">Personal Development Planning</h1>
+                            <p className="text-teal-100">Career Goals & Self-Assessment Workshop</p>
+                        </div>
+
+                        {/* Progress Steps */}
+                        <div className="bg-white rounded-lg p-6 mb-6 shadow">
+                            <div className="flex justify-between mb-4">
+                                {steps.map((step, index) => (
+                                    <button
+                                        key={index}
+                                        onClick={() => setCurrentStep(index)}
+                                        className={`flex flex-col items-center p-2 rounded-lg transition-all ${
+                                            currentStep === index 
+                                                ? 'bg-teal-100 text-teal-700 scale-105' 
+                                                : currentStep > index
+                                                ? 'text-teal-600 hover:bg-gray-50'
+                                                : 'text-gray-400'
+                                        }`}
+                                    >
+                                        <span className="text-2xl mb-1">{step.icon}</span>
+                                        <span className="text-xs font-medium text-center">{step.title}</span>
+                                    </button>
+                                ))}
+                            </div>
+                            <div className="w-full bg-gray-200 rounded-full h-2">
+                                <div 
+                                    className="bg-teal-600 h-2 rounded-full transition-all duration-300"
+                                    style={{ width: `${(currentStep / (steps.length - 1)) * 100}%` }}
+                                />
+                            </div>
+                        </div>
+
+                        {/* Content */}
+                        <div className="bg-white rounded-lg p-8 shadow-lg mb-6">
+                            {renderStepContent()}
+                        </div>
+
+                        {/* Navigation */}
+                        <div className="flex justify-between">
+                            <button
+                                onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}
+                                disabled={currentStep === 0}
+                                className="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg font-medium hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                            >
+                                ← Previous
+                            </button>
+                            <button
+                                onClick={() => setCurrentStep(Math.min(steps.length - 1, currentStep + 1))}
+                                disabled={currentStep === steps.length - 1}
+                                className="px-6 py-3 bg-teal-600 text-white rounded-lg font-medium hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                            >
+                                Next →
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function GoalsStep({ data, updateGoal }) {
+            return (
+                <div className="space-y-6">
+                    <div>
+                        <h2 className="text-2xl font-bold text-gray-800 mb-4">Define Your Career Goals</h2>
+                        <p className="text-gray-600 mb-6">Take time to reflect on what you want to achieve at different stages of your career.</p>
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                            🎯 Short-term (6-12 months)
+                        </label>
+                        <p className="text-xs text-gray-500 mb-2">What skills do I need now? What projects align with immediate goals?</p>
+                        <textarea
+                            value={data.shortTerm}
+                            onChange={(e) => updateGoal('shortTerm', e.target.value)}
+                            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                            rows="3"
+                            placeholder="Example: Complete Python certification, lead a small project team..."
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                            🚀 Medium-term (1-3 years)
+                        </label>
+                        <p className="text-xs text-gray-500 mb-2">Where do I want to be? What experiences will get me there?</p>
+                        <textarea
+                            value={data.mediumTerm}
+                            onChange={(e) => updateGoal('mediumTerm', e.target.value)}
+                            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                            rows="3"
+                            placeholder="Example: Become a senior developer, manage a team of 5..."
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                            🌟 Long-term (3-5+ years)
+                        </label>
+                        <p className="text-xs text-gray-500 mb-2">What's my ultimate career vision?</p>
+                        <textarea
+                            value={data.longTerm}
+                            onChange={(e) => updateGoal('longTerm', e.target.value)}
+                            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                            rows="3"
+                            placeholder="Example: CTO of a tech company, recognized expert in my field..."
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                            ❤️ What kind of work energizes you?
+                        </label>
+                        <textarea
+                            value={data.energizingWork}
+                            onChange={(e) => updateGoal('energizingWork', e.target.value)}
+                            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                            rows="2"
+                            placeholder="Example: Solving complex problems, mentoring others, building new things..."
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                            💫 What impact do you want to have?
+                        </label>
+                        <textarea
+                            value={data.impact}
+                            onChange={(e) => updateGoal('impact', e.target.value)}
+                            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                            rows="2"
+                            placeholder="Example: Help people through technology, innovate in my industry..."
+                        />
+                    </div>
+                </div>
+            );
+        }
+
+        function LearningStyleStep({ questions, updateRating, scores }) {
+            const [ratings, setRatings] = useState({});
+
+            const handleRating = (index, value) => {
+                setRatings(prev => ({ ...prev, [index]: value }));
+                updateRating(index, value);
+            };
+
+            const getDominantStyle = () => {
+                const styles = [
+                    { key: 'visual', label: 'Visual', color: 'bg-blue-100 text-blue-700' },
+                    { key: 'auditory', label: 'Auditory', color: 'bg-purple-100 text-purple-700' },
+                    { key: 'readingWriting', label: 'Reading/Writing', color: 'bg-green-100 text-green-700' },
+                    { key: 'kinesthetic', label: 'Kinesthetic', color: 'bg-orange-100 text-orange-700' }
+                ];
+
+                const sorted = styles.sort((a, b) => scores[b.key] - scores[a.key]);
+                return sorted[0];
+            };
+
+            const dominant = getDominantStyle();
+
+            return (
+                <div className="space-y-6">
+                    <div>
+                        <h2 className="text-2xl font-bold text-gray-800 mb-4">Assess Your Learning Style</h2>
+                        <p className="text-gray-600 mb-6">Rate each statement from 1 (rarely) to 5 (always)</p>
+                    </div>
+
+                    {questions.map((q, index) => (
+                        <div key={index} className="border-b border-gray-200 pb-4">
+                            <p className="text-sm font-medium text-gray-700 mb-3">{q.text}</p>
+                            <div className="flex gap-2">
+                                {[1, 2, 3, 4, 5].map(value => (
+                                    <button
+                                        key={value}
+                                        onClick={() => handleRating(index, value)}
+                                        className={`flex-1 py-2 px-3 rounded-lg font-medium transition-all ${
+                                            ratings[index] === value
+                                                ? 'bg-teal-600 text-white scale-105 shadow-md'
+                                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                        }`}
+                                    >
+                                        {value}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    ))}
+
+                    {Object.keys(ratings).length === questions.length && (
+                        <div className="mt-8 p-6 bg-gradient-to-r from-teal-50 to-cyan-50 rounded-lg border-2 border-teal-200">
+                            <h3 className="text-lg font-bold text-gray-800 mb-4">Your Learning Style Profile</h3>
+                            <div className="space-y-3">
+                                {[
+                                    { key: 'visual', label: 'Visual', color: 'teal' },
+                                    { key: 'auditory', label: 'Auditory', color: 'cyan' },
+                                    { key: 'readingWriting', label: 'Reading/Writing', color: 'emerald' },
+                                    { key: 'kinesthetic', label: 'Kinesthetic', color: 'blue' }
+                                ].map(style => (
+                                    <div key={style.key}>
+                                        <div className="flex justify-between mb-1">
+                                            <span className="text-sm font-medium text-gray-700">{style.label}</span>
+                                            <span className="text-sm font-bold text-teal-700">{scores[style.key].toFixed(1)}/5</span>
+                                        </div>
+                                        <div className="w-full bg-gray-200 rounded-full h-2">
+                                            <div 
+                                                className={`bg-teal-600 h-2 rounded-full transition-all duration-500`}
+                                                style={{ width: `${(scores[style.key] / 5) * 100}%` }}
+                                            />
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                            <div className={`mt-4 p-3 rounded-lg ${dominant.color}`}>
+                                <p className="text-sm font-semibold">
+                                    Your dominant learning style: {dominant.label} ({scores[dominant.key].toFixed(1)}/5)
+                                </p>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function SkillsStep({ skills, type, title, description, addSkill, removeSkill }) {
+            const [newSkill, setNewSkill] = useState('');
+            const [rating, setRating] = useState(3);
+
+            const handleAdd = () => {
+                if (newSkill.trim()) {
+                    addSkill(type, newSkill, rating);
+                    setNewSkill('');
+                    setRating(3);
+                }
+            };
+
+            const getStrengths = () => skills.filter(s => s.rating >= 4);
+            const getAreasToImprove = () => skills.filter(s => s.rating <= 2);
+
+            return (
+                <div className="space-y-6">
+                    <div>
+                        <h2 className="text-2xl font-bold text-gray-800 mb-2">{title}</h2>
+                        <p className="text-gray-600 mb-6">{description}</p>
+                    </div>
+
+                    <div className="bg-teal-50 p-4 rounded-lg border border-teal-200">
+                        <h3 className="font-semibold text-gray-800 mb-3">Add a Skill</h3>
+                        <div className="flex gap-3 mb-2">
+                            <input
+                                type="text"
+                                value={newSkill}
+                                onChange={(e) => setNewSkill(e.target.value)}
+                                onKeyPress={(e) => e.key === 'Enter' && handleAdd()}
+                                className="flex-1 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                                placeholder="e.g., Python, Communication, Problem-solving..."
+                            />
+                            <select
+                                value={rating}
+                                onChange={(e) => setRating(Number(e.target.value))}
+                                className="p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                            >
+                                <option value={1}>1 - Beginner</option>
+                                <option value={2}>2 - Learning</option>
+                                <option value={3}>3 - Competent</option>
+                                <option value={4}>4 - Proficient</option>
+                                <option value={5}>5 - Expert</option>
+                            </select>
+                            <button
+                                onClick={handleAdd}
+                                className="px-4 py-2 bg-teal-600 text-white rounded-lg font-medium hover:bg-teal-700 transition-colors"
+                            >
+                                Add
+                            </button>
+                        </div>
+                    </div>
+
+                    {skills.length > 0 && (
+                        <div className="space-y-2">
+                            <h3 className="font-semibold text-gray-800">Your Skills ({skills.length})</h3>
+                            {skills.map((item, index) => (
+                                <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
+                                    <div className="flex-1">
+                                        <span className="font-medium text-gray-800">{item.skill}</span>
+                                        <div className="flex items-center gap-2 mt-1">
+                                            <div className="w-32 bg-gray-200 rounded-full h-2">
+                                                <div 
+                                                    className={`h-2 rounded-full ${
+                                                        item.rating >= 4 ? 'bg-green-500' :
+                                                        item.rating >= 3 ? 'bg-teal-500' :
+                                                        'bg-orange-400'
+                                                    }`}
+                                                    style={{ width: `${(item.rating / 5) * 100}%` }}
+                                                />
+                                            </div>
+                                            <span className="text-xs font-medium text-gray-600">{item.rating}/5</span>
+                                        </div>
+                                    </div>
+                                    <button
+                                        onClick={() => removeSkill(type, index)}
+                                        className="ml-3 text-red-500 hover:text-red-700 font-medium"
+                                    >
+                                        ✕
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {skills.length > 0 && (
+                        <div className="grid grid-cols-2 gap-4 mt-6">
+                            <div className="p-4 bg-green-50 rounded-lg border-2 border-green-200">
+                                <h4 className="font-semibold text-green-800 mb-2">💪 Strengths (4-5)</h4>
+                                <ul className="space-y-1">
+                                    {getStrengths().map((s, i) => (
+                                        <li key={i} className="text-sm text-green-700">• {s.skill}</li>
+                                    ))}
+                                    {getStrengths().length === 0 && (
+                                        <p className="text-sm text-gray-500 italic">Add skills rated 4-5</p>
+                                    )}
+                                </ul>
+                            </div>
+                            <div className="p-4 bg-orange-50 rounded-lg border-2 border-orange-200">
+                                <h4 className="font-semibold text-orange-800 mb-2">📈 To Develop (1-2)</h4>
+                                <ul className="space-y-1">
+                                    {getAreasToImprove().map((s, i) => (
+                                        <li key={i} className="text-sm text-orange-700">• {s.skill}</li>
+                                    ))}
+                                    {getAreasToImprove().length === 0 && (
+                                        <p className="text-sm text-gray-500 italic">Add skills rated 1-2</p>
+                                    )}
+                                </ul>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function DevelopmentPlanStep({ plan, addItem, removeItem }) {
+            const [newItem, setNewItem] = useState({
+                goal: '',
+                skills: '',
+                actions: '',
+                timeline: ''
+            });
+
+            const handleAdd = () => {
+                if (newItem.goal.trim()) {
+                    addItem(newItem);
+                    setNewItem({ goal: '', skills: '', actions: '', timeline: '' });
+                }
+            };
+
+            return (
+                <div className="space-y-6">
+                    <div>
+                        <h2 className="text-2xl font-bold text-gray-800 mb-2">Development Plan</h2>
+                        <p className="text-gray-600 mb-6">Create specific, actionable steps to achieve your goals</p>
+                    </div>
+
+                    <div className="bg-teal-50 p-4 rounded-lg border border-teal-200 space-y-3">
+                        <h3 className="font-semibold text-gray-800">Add Development Item</h3>
+                        
+                        <input
+                            type="text"
+                            value={newItem.goal}
+                            onChange={(e) => setNewItem({...newItem, goal: e.target.value})}
+                            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                            placeholder="Goal (e.g., Learn React development)"
+                        />
+                        
+                        <input
+                            type="text"
+                            value={newItem.skills}
+                            onChange={(e) => setNewItem({...newItem, skills: e.target.value})}
+                            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                            placeholder="Skills to develop (e.g., JavaScript, component design)"
+                        />
+                        
+                        <textarea
+                            value={newItem.actions}
+                            onChange={(e) => setNewItem({...newItem, actions: e.target.value})}
+                            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                            rows="2"
+                            placeholder="Action steps (e.g., Complete online course, build 3 projects)"
+                        />
+                        
+                        <input
+                            type="text"
+                            value={newItem.timeline}
+                            onChange={(e) => setNewItem({...newItem, timeline: e.target.value})}
+                            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                            placeholder="Timeline (e.g., 3 months, Q1 2024)"
+                        />
+                        
+                        <button
+                            onClick={handleAdd}
+                            className="w-full px-4 py-2 bg-teal-600 text-white rounded-lg font-medium hover:bg-teal-700 transition-colors"
+                        >
+                            Add to Plan
+                        </button>
+                    </div>
+
+                    {plan.length > 0 && (
+                        <div className="space-y-3">
+                            <h3 className="font-semibold text-gray-800">Your Development Plan ({plan.length} items)</h3>
+                            {plan.map((item, index) => (
+                                <div key={index} className="p-4 bg-white rounded-lg border-2 border-gray-200 hover:border-teal-300 transition-colors">
+                                    <div className="flex justify-between items-start mb-2">
+                                        <h4 className="font-bold text-gray-800">{item.goal}</h4>
+                                        <button
+                                            onClick={() => removeItem(index)}
+                                            className="text-red-500 hover:text-red-700 font-medium"
+                                        >
+                                            ✕
+                                        </button>
+                                    </div>
+                                    <div className="space-y-1 text-sm">
+                                        <p><span className="font-semibold text-gray-700">Skills:</span> {item.skills}</p>
+                                        <p><span className="font-semibold text-gray-700">Actions:</span> {item.actions}</p>
+                                        <p><span className="font-semibold text-gray-700">Timeline:</span> {item.timeline}</p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {plan.length === 0 && (
+                        <div className="text-center p-8 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
+                            <p className="text-gray-500">Add your first development item above to get started</p>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function SummaryStep({ data, exportToPDF }) {
+            const getDominantLearningStyle = () => {
+                const styles = [
+                    { key: 'visual', label: 'Visual' },
+                    { key: 'auditory', label: 'Auditory' },
+                    { key: 'readingWriting', label: 'Reading/Writing' },
+                    { key: 'kinesthetic', label: 'Kinesthetic' }
+                ];
+                return styles.reduce((max, style) => 
+                    data.learningStyle[style.key] > data.learningStyle[max.key] ? style : max
+                );
+            };
+
+            const topStrengths = [...data.hardSkills, ...data.softSkills]
+                .filter(s => s.rating >= 4)
+                .sort((a, b) => b.rating - a.rating)
+                .slice(0, 5);
+
+            const areasToImprove = [...data.hardSkills, ...data.softSkills]
+                .filter(s => s.rating <= 2)
+                .sort((a, b) => a.rating - b.rating)
+                .slice(0, 5);
+
+            const dominantStyle = getDominantLearningStyle();
+
+            return (
+                <div className="space-y-6">
+                    <div>
+                        <h2 className="text-2xl font-bold text-gray-800 mb-2">Your Personal Development Summary</h2>
+                        <p className="text-gray-600 mb-6">Review your complete plan and export as PDF</p>
+                    </div>
+
+                    {/* Career Vision */}
+                    <div className="p-5 bg-gradient-to-r from-teal-50 to-cyan-50 rounded-lg border-2 border-teal-200">
+                        <h3 className="text-lg font-bold text-teal-800 mb-3">🎯 Career Vision</h3>
+                        <div className="space-y-2 text-sm">
+                            {data.goals.shortTerm && (
+                                <div>
+                                    <span className="font-semibold text-gray-700">Short-term:</span>
+                                    <p className="text-gray-600 ml-4">{data.goals.shortTerm}</p>
+                                </div>
+                            )}
+                            {data.goals.mediumTerm && (
+                                <div>
+                                    <span className="font-semibold text-gray-700">Medium-term:</span>
+                                    <p className="text-gray-600 ml-4">{data.goals.mediumTerm}</p>
+                                </div>
+                            )}
+                            {data.goals.longTerm && (
+                                <div>
+                                    <span className="font-semibold text-gray-700">Long-term:</span>
+                                    <p className="text-gray-600 ml-4">{data.goals.longTerm}</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Learning Style */}
+                    <div className="p-5 bg-purple-50 rounded-lg border-2 border-purple-200">
+                        <h3 className="text-lg font-bold text-purple-800 mb-3">🧠 Learning Style</h3>
+                        <p className="text-sm">
+                            <span className="font-semibold text-gray-700">Dominant style:</span>{' '}
+                            <span className="text-purple-700 font-bold">{dominantStyle.label}</span>{' '}
+                            ({data.learningStyle[dominantStyle.key].toFixed(1)}/5)
+                        </p>
+                        <p className="text-xs text-gray-600 mt-2">
+                            Design your learning activities to match this preference for maximum effectiveness.
+                        </p>
+                    </div>
+
+                    {/* Skills Overview */}
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="p-4 bg-green-50 rounded-lg border-2 border-green-200">
+                            <h3 className="font-bold text-green-800 mb-3">💪 Top Strengths</h3>
+                            <ul className="space-y-1">
+                                {topStrengths.map((s, i) => (
+                                    <li key={i} className="text-sm text-green-700">
+                                        • {s.skill} ({s.rating}/5)
+                                    </li>
+                                ))}
+                                {topStrengths.length === 0 && (
+                                    <p className="text-sm text-gray-500 italic">No skills rated 4-5 yet</p>
+                                )}
+                            </ul>
+                        </div>
+                        <div className="p-4 bg-orange-50 rounded-lg border-2 border-orange-200">
+                            <h3 className="font-bold text-orange-800 mb-3">📈 Focus Areas</h3>
+                            <ul className="space-y-1">
+                                {areasToImprove.map((s, i) => (
+                                    <li key={i} className="text-sm text-orange-700">
+                                        • {s.skill} ({s.rating}/5)
+                                    </li>
+                                ))}
+                                {areasToImprove.length === 0 && (
+                                    <p className="text-sm text-gray-500 italic">No skills rated 1-2</p>
+                                )}
+                            </ul>
+                        </div>
+                    </div>
+
+                    {/* Development Plan */}
+                    {data.developmentPlan.length > 0 && (
+                        <div className="p-5 bg-blue-50 rounded-lg border-2 border-blue-200">
+                            <h3 className="text-lg font-bold text-blue-800 mb-3">📋 Development Plan</h3>
+                            <div className="space-y-3">
+                                {data.developmentPlan.map((item, index) => (
+                                    <div key={index} className="p-3 bg-white rounded border border-blue-200">
+                                        <p className="font-semibold text-gray-800 mb-1">{index + 1}. {item.goal}</p>
+                                        <p className="text-xs text-gray-600">Timeline: {item.timeline}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Export Button */}
+                    <div className="pt-4 border-t-2 border-gray-200">
+                        <button
+                            onClick={exportToPDF}
+                            className="w-full px-6 py-4 bg-gradient-to-r from-teal-600 to-cyan-600 text-white rounded-lg font-bold text-lg hover:from-teal-700 hover:to-cyan-700 transition-all shadow-lg hover:shadow-xl"
+                        >
+                            📥 Export as PDF
+                        </button>
+                        <p className="text-xs text-gray-500 text-center mt-2">
+                            Download your complete personal development plan
+                        </p>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<CareerPlanningTool />, document.getElementById('root'));
+    </script>
+</body>
+</html>
